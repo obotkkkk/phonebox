@@ -41,7 +41,7 @@ test('without an uploaded wallpaper the bundled background video plays, and a vi
   const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
   await show(page);
   await expect(page.locator('#default-bg')).toHaveCount(1);
-  await expect(page.locator('#default-bg')).toHaveAttribute('src', 'bg.mp4');
+  await expect(page.locator('#default-bg video')).toHaveAttribute('src', 'bg.mp4');
   await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: MP4, contentType: 'video/mp4' }));
   await show(page, { wallpaperRev: '7', wallpaperVideo: true, display: { wallpaper: { dim: 60, blur: 0 } } });
   const layer = page.locator('#wallpaper');

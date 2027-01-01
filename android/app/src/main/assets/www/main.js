@@ -6276,17 +6276,20 @@ let defaultBg = null;      // the bundled bg.mp4, shown while no wallpaper is up
 
 function setDefaultBg(show) {
   if (!show) {
-    if (defaultBg) { try { defaultBg.pause(); } catch (_) {} defaultBg.remove(); defaultBg = null; }
+    if (defaultBg) { try { defaultBg.querySelector('video')?.pause(); } catch (_) {} defaultBg.remove(); defaultBg = null; }
     return;
   }
   if (defaultBg) return;
+  const box = document.createElement('div');
+  box.id = 'default-bg';
+  box.setAttribute('aria-hidden', 'true');
   const v = document.createElement('video');
-  v.id = 'default-bg';
   v.src = 'bg.mp4';
   v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-  document.body.prepend(v);
-  defaultBg = v;
+  box.appendChild(v);
+  document.body.prepend(box);
+  defaultBg = box;
   v.play?.().catch(() => {});
 }
 

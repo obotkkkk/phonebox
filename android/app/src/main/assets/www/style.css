@@ -101,8 +101,11 @@ body::before {
 }
 #wallpaper::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, var(--wp-dim, .45)); }
 #wallpaper video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--wp-crop, 50% 50%); pointer-events: none; }
-/* the bundled background video (bg.mp4), behind the pages while no wallpaper is uploaded */
-#default-bg { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(.45); pointer-events: none; }
+/* the bundled background video (bg.mp4), behind the pages while no wallpaper is uploaded. The dark overlay keeps the
+   cards readable, also with Safe graphics on (which strips the video's brightness filter) */
+#default-bg { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: #000; pointer-events: none; overflow: hidden; }
+#default-bg video { display: block; width: 100%; height: 100%; object-fit: cover; filter: brightness(.8); }
+#default-bg::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, .65); }
 body.has-wallpaper #default-bg { display: none; }
 /* the ambient glow would sit under the picture: the album-art tint is not drawn while there is a wallpaper */
 body.has-wallpaper::before { display: none; }

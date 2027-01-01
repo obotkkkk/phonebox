@@ -2501,8 +2501,8 @@
     // the demo has no custom font: a config that sets customFont asks the network, where a test answers
     // (custom-font.spec.js) and the site has nothing, so the panel keeps the original font
     if (url.pathname.slice(i) === '/api/font') return realFetch(input, init);
-    // the wallpaper itself is fetched as a blob for an MP4 wallpaper; the demo serves no video, so a test answers
-    if (url.pathname.slice(i) === '/api/wallpaper') return realFetch(input, init);
+    // the panel fetches its wallpaper as a blob for an MP4 video; the demo serves no video, so a test answers
+    if (url.pathname.slice(i) === '/api/wallpaper' && url.pathname.startsWith('/agent/')) return realFetch(input, init);
     // a plugin's bundle comes from the agent's plugin store, which the demo does not have: a test answers
     if (url.pathname.slice(i) === '/api/plugin') return realFetch(input, init);
     // Custom HTML images live on the computer. Only the read goes to the network for browser tests.
