@@ -713,7 +713,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.wallpaperUpload": "انتخاب تصویر…",
       "s.display.wallpaperDim": "تیرگی (٪)",
       "s.display.wallpaperBlur": "محوشدگی (پیکسل)",
-      "s.display.wallpaperHint": "یک تصویر JPEG، PNG یا WEBP (حداکثر ۴ مگابایت) پشت همه صفحات. بلافاصله ذخیره می‌شود؛ تیرگی و محوشدگی با بقیه تنظیمات ذخیره می‌شوند.",
+      "s.display.wallpaperHint": "یک تصویر JPEG، PNG یا WEBP/MP4 (حداکثر ۴ مگابایت) پشت همه صفحات. بلافاصله ذخیره می‌شود؛ تیرگی و محوشدگی با بقیه تنظیمات ذخیره می‌شوند.",
       "s.display.wallpaperSaved": "تصویر پس‌زمینه ذخیره شد.",
       "s.display.wallpaperRemoved": "تصویر پس‌زمینه حذف شد.",
       "s.opencode.shareSessionTitles": "نمایش عنوان نشست‌های OpenCode روی گوشی (OpenCode آن‌ها را از گفتگو می‌سازد)",

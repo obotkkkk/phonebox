@@ -718,7 +718,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.wallpaperUpload": "選擇圖片…",
       "s.display.wallpaperDim": "變暗 (%)",
       "s.display.wallpaperBlur": "模糊 (px)",
-      "s.display.wallpaperHint": "每個頁面背後的一張 JPEG、PNG 或 WEBP 圖片（最大 4 MB）。圖片會立即儲存；變暗和模糊隨其他設定一起儲存。",
+      "s.display.wallpaperHint": "每個頁面背後的一張 JPEG、PNG 或 WEBP/MP4 圖片（最大 10 MB）。圖片會立即儲存；變暗和模糊隨其他設定一起儲存。",
       "s.display.wallpaperSaved": "桌布已儲存。",
       "s.display.wallpaperRemoved": "桌布已移除。",
       "s.opencode.shareSessionTitles": "在手機上顯示 OpenCode 工作階段標題（OpenCode 從對話中生成標題）",

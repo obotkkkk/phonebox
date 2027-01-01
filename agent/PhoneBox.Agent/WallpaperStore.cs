@@ -3,26 +3,29 @@ using System.Security.Cryptography;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// The panel's wallpaper: one picture the user uploads in the settings page (JPEG, PNG or WEBP), kept in the config
-/// folder as wallpaper.&lt;ext&gt; and drawn behind every page. The panel asks for it with its revision in the URL, so
-/// the phone may keep it as long as it likes and loads it again only when it changes. <see cref="PagePictures"/> keeps
-/// one per page the same way, under another folder and named after the page.
+/// The panel's wallpaper: one picture (JPEG, PNG or WEBP) or MP4 video the user uploads in the settings page, kept
+/// in the config folder as wallpaper.&lt;ext&gt; and drawn behind every page. The panel asks for it with its revision
+/// in the URL, so the phone may keep it as long as it likes and loads it again only when it changes.
+/// <see cref="PagePictures"/> keeps one per page the same way, under another folder and named after the page.
 /// </summary>
-public sealed class WallpaperStore(string? dir = null, string name = "wallpaper", string noun = "wallpaper")
+public sealed class WallpaperStore(string? dir = null, string name = "wallpaper", string noun = "wallpaper", bool allowVideo = true)
 {
-    /// <summary>4 MB: a phone decodes the whole picture into memory, and the app fetches it again on each panel
-    /// reload, so a smaller picture (a phone screen needs no more than about 2400 px) is kinder to both.</summary>
-    public const int MaxBytes = 4 * 1024 * 1024;
+    /// <summary>10 MB: a phone decodes the whole picture or video into memory, and the app fetches it again on each
+    /// panel reload, so a smaller file (a phone screen needs no more than about 2400 px) is kinder to both.</summary>
+    public const int MaxBytes = 10 * 1024 * 1024;
 
     private static readonly Dictionary<string, string> ExtensionByContentType = new(StringComparer.OrdinalIgnoreCase)
     {
         ["image/jpeg"] = ".jpg",
         ["image/png"] = ".png",
         ["image/webp"] = ".webp",
+        ["video/mp4"] = ".mp4",
     };
 
     private readonly string _dir = dir ?? AppPaths.ConfigDir;
     private readonly Lock _gate = new();
+    private readonly bool _allowVideo = allowVideo;
+    private IEnumerable<KeyValuePair<string, string>> Formats => _allowVideo ? ExtensionByContentType : ExtensionByContentType.Where(f => f.Key != "video/mp4");
     // the content revision of the file it was computed from: a file replaced or deleted by hand gets a new one
     private (string Path, long Length, DateTime Written, long Revision)? _revision;
 
@@ -49,19 +52,22 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
     }
 
     /// <summary>The wallpaper file, in the order Read looks for it, or null.</summary>
-    private string? Current() => ExtensionByContentType.Values.Select(PathFor).FirstOrDefault(File.Exists);
+    private string? Current() => Formats.Select(f => PathFor(f.Value)).FirstOrDefault(File.Exists);
 
     internal static long ContentRevision(byte[] bytes) => BitConverter.ToInt64(SHA256.HashData(bytes));
 
-    /// <summary>Whether there is a picture, also one that can't be read now (held open by another program).</summary>
+    /// <summary>Whether there is a picture or video, also one that can't be read now (held open by another program).</summary>
     public bool Exists() { lock (_gate) return Current() is not null; }
+
+    /// <summary>Whether the saved wallpaper is an MP4 video (not a picture).</summary>
+    public bool IsVideo() { lock (_gate) return Current()?.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) == true; }
 
     /// <summary>The picture and its content type, or null when none was uploaded or it can't be read.</summary>
     public (byte[] Bytes, string ContentType)? Read()
     {
         lock (_gate)
         {
-            foreach (var (contentType, ext) in ExtensionByContentType)
+            foreach (var (contentType, ext) in Formats)
             {
                 var path = PathFor(ext);
                 if (!File.Exists(path)) continue;
@@ -91,10 +97,10 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
     /// or application/octet-stream for a valid picture.</remarks>
     public string? Save(byte[]? bytes)
     {
-        if (bytes is null) return $"The picture is larger than {MaxBytes / (1024 * 1024)} MB";
+        if (bytes is null) return $"The file is larger than {MaxBytes / (1024 * 1024)} MB";
         if (bytes.Length == 0) return "The file is empty";
-        if (ExtensionByContentType.Values.FirstOrDefault(e => LooksValid(e, bytes)) is not { } ext)
-            return "Only JPEG, PNG or WEBP pictures are supported";
+        if (Formats.Select(f => f.Value).FirstOrDefault(e => LooksValid(e, bytes)) is not { } ext)
+            return _allowVideo ? "Only JPEG, PNG, WEBP pictures or MP4 videos are supported" : "Only JPEG, PNG or WEBP pictures are supported";
 
         Directory.CreateDirectory(_dir);
         var target = PathFor(ext);
@@ -113,7 +119,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
             }
             RemoveLocked(exceptExtension: ext);
             _revision = null; // hashed again: a same-sized picture can land on the same file time on Windows
-            if (ExtensionByContentType.Values.Any(other => other != ext && File.Exists(PathFor(other))))
+            if (Formats.Any(f => f.Value != ext && File.Exists(PathFor(f.Value))))
             {
                 // Read looks in a fixed order: an old file that could not be deleted would still be served
                 try { File.Delete(target); } catch { }
@@ -136,7 +142,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
 
     private void RemoveLocked(string? exceptExtension = null)
     {
-        foreach (var ext in ExtensionByContentType.Values)
+        foreach (var (_, ext) in ExtensionByContentType)
         {
             if (ext == exceptExtension) continue;
             try { File.Delete(PathFor(ext)); } catch { }
@@ -148,6 +154,7 @@ public sealed class WallpaperStore(string? dir = null, string name = "wallpaper"
         ".jpg" => b.Length >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF,
         ".png" => b.Length >= 8 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47 && b[4] == 0x0D && b[5] == 0x0A && b[6] == 0x1A && b[7] == 0x0A,
         ".webp" => b.Length >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P',
+        ".mp4" => b.Length >= 12 && b[4] == 'f' && b[5] == 't' && b[6] == 'y' && b[7] == 'p',
         _ => false,
     };
 }

@@ -192,7 +192,7 @@ public sealed class PagePictureTests : IDisposable
         var store = new PagePictures(Pictures);
         Assert.Contains("Only JPEG, PNG or WEBP", store.Save("music", bytes));
         Assert.Contains("empty", store.Save("music", []));
-        Assert.Contains("larger than 4 MB", store.Save("music", null));
+        Assert.Contains("larger than 10 MB", store.Save("music", null));
         Assert.Null(store.Read("music"));
     }
 

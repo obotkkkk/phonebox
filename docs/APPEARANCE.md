@@ -225,7 +225,7 @@ with Serif, Rounded or Mono the Font choice replaces it there too, and a widget'
 
 ## Wallpaper
 
-**Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP, up to 4 MB) behind every page.
+**Settings › Display › Wallpaper** puts a picture of your own (JPEG, PNG or WEBP) or an MP4 video (up to 10 MB) behind every page.
 **Darken** (0–90 %, default 45) lays black over it and **Blur** (0–20 px) softens it, so the widgets stay readable
 on a busy photo. The picture is saved as soon as you choose it; Darken and Blur are saved with the other settings.
 Click its thumbnail to choose the **crop**, as for a page's own picture (below); the frame has the shape of the panel.
@@ -234,9 +234,10 @@ goes for a page's own picture.
 The widgets' surfaces are translucent, so the wallpaper shows through them; **Content only** or **Flat** lets more of
 it through. While a wallpaper is set, the album-art tint of the background is not drawn.
 
-The picture is kept next to the settings as `wallpaper.<ext>`. The panel asks the agent for it (`/api/wallpaper`) with
-its revision in the address: a browser keeps it until the picture changes, while the Android app loads it again each
-time the panel reloads (over USB or Wi-Fi), so a picture about the size of the phone's screen is the better choice.
+The picture or MP4 video is kept next to the settings as `wallpaper.<ext>` (JPEG, PNG, WEBP or MP4, up to 10 MB). The
+panel asks the agent for it (`/api/wallpaper`) with its revision in the address: a browser keeps it until the picture
+changes, while the Android app loads it again each time the panel reloads (over USB or Wi-Fi), so a picture about the
+size of the phone's screen is the better choice. Without an uploaded wallpaper the panel plays its bundled `bg.mp4`.
 Blur is redrawn by the phone; on older phones keep it at 0. In `config.json` the look is `display.wallpaper`:
 `{ "dim": 45, "blur": 0, "cropX": 50, "cropY": 50, "cropZoom": 100 }`, with the same crop values as a page's `photoBg`.
 

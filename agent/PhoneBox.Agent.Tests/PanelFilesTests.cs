@@ -16,6 +16,7 @@ public class PanelFilesTests
     [InlineData("fonts/Some.Font.woff2", "font/woff2")]
     [InlineData("manifest.webmanifest", "application/manifest+json")]
     [InlineData("icon-192.png", "image/png")]
+    [InlineData("bg.mp4", "video/mp4")]
     public void ServesThePanelItsWidgetsAndFonts(string file, string type) =>
         Assert.Equal(type, PanelFiles.ContentType(file));
 

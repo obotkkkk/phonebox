@@ -37,6 +37,38 @@ test('a wallpaper is drawn behind the pages with its revision, darkening and blu
   expect(await layer.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
 });
 
+test('without an uploaded wallpaper the bundled background video plays, and a video wallpaper replaces it', async ({ page }) => {
+  const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
+  await show(page);
+  await expect(page.locator('#default-bg')).toHaveCount(1);
+  await expect(page.locator('#default-bg')).toHaveAttribute('src', 'bg.mp4');
+  await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: MP4, contentType: 'video/mp4' }));
+  await show(page, { wallpaperRev: '7', wallpaperVideo: true, display: { wallpaper: { dim: 60, blur: 0 } } });
+  const layer = page.locator('#wallpaper');
+  await expect(layer.locator('video')).toHaveCount(1);
+  await expect.poll(() => layer.locator('video').evaluate((v) => v.src)).toMatch(/^blob:/);
+  expect(await layer.evaluate((el) => el.style.backgroundImage)).toBe('');
+  await expect(page.locator('#default-bg')).toHaveCount(0);
+  expect(await layer.evaluate((el) => el.style.getPropertyValue('--wp-dim'))).toBe('0.6');
+});
+
+test('settings: an MP4 wallpaper previews as a video thumbnail', async ({ page }) => {
+  const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
+  await page.goto('/settings/#general');
+  await expect(page.locator('#save')).toBeVisible();
+  await page.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const original = window.fetch;
+    window.fetch = (url, options) => String(url).startsWith('/api/wallpaper')
+      ? Promise.resolve(new Response(bytes, { headers: { 'Content-Type': 'video/mp4' } })) : original(url, options);
+    return refreshWallpaper();
+  }, MP4.toString('base64'));
+  await expect(page.locator('#wallpaperPreviewVideo')).toBeVisible();
+  await expect(page.locator('#wallpaperPreviewVideo')).toHaveAttribute('src', /^blob:/);
+  await expect(page.locator('#wallpaperPreview')).toBeHidden();
+  await expect(page.locator('#wallpaperCrop')).toBeVisible();
+});
+
 test('out-of-range darkening and blur are clamped', async ({ page }) => {
   await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: PNG, contentType: 'image/png' }));
   await show(page, { wallpaperRev: '1', display: { wallpaper: { dim: 500, blur: -3 } } });

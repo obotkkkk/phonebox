@@ -18,8 +18,8 @@ public readonly record struct FontInfo(long Revision, bool Variable, FontWeightA
 /// </summary>
 public sealed class FontStore(string? dir = null)
 {
-    /// <summary>4 MB, like the wallpaper: a font for Latin text is far smaller, and the phone keeps it in memory.</summary>
-    public const int MaxBytes = WallpaperStore.MaxBytes;
+    /// <summary>4 MB: a font for Latin text is far smaller, and the phone keeps it in memory.</summary>
+    public const int MaxBytes = 4 * 1024 * 1024;
 
     private const string Name = "custom-font";
     private static readonly (string Ext, string ContentType)[] Formats =

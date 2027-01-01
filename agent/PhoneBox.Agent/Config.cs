@@ -285,6 +285,8 @@ public sealed class AgentConfig
     /// <param name="wallpaperRev">The uploaded wallpaper's revision (null without one): the panel loads the picture
     /// with it in the URL, so a new upload is fetched and an unchanged one comes from the cache. Sent as text: a 64-bit
     /// value loses its last digits as a JavaScript number, and two pictures could then share a cached URL.</param>
+    /// <param name="wallpaperVideo">Whether the uploaded wallpaper is an MP4 video: the panel draws it with a video
+    /// element instead of the picture layer.</param>
     /// <param name="standbyForPhone">Whether an ignored or unselected USB phone should use standby mode.</param>
     /// <param name="bridgeExists">Whether this computer has a phone bridge at all (null uses the platform default).</param>
     /// <param name="pagePicture">A page's own uploaded picture revision by page id (null without one), sent as text like
@@ -293,7 +295,7 @@ public sealed class AgentConfig
     /// <param name="plugins">The plugins this phone may fetch (<see cref="PluginStore.Announce"/>): id, revision, API version and
     /// the widgets it uses, nothing else (null announces none).</param>
     public object ToPublic(string? deviceId = null, Func<Shortcut, (long? Rev, bool Upload)>? shortcutIcon = null,
-        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null,
+        long? wallpaperRev = null, bool standbyForPhone = false, bool? bridgeExists = null, bool wallpaperVideo = false,
         Func<string, long?>? pagePicture = null, Func<string, long?>? soundRev = null,
         FontInfo? customFont = null, IReadOnlyList<PluginAnnouncement>? plugins = null,
         Func<string, (int MinW, int MinH)>? minSize = null) => new
@@ -314,6 +316,7 @@ public sealed class AgentConfig
         // this device's own home page (Settings › Phones), when it has one among the pages it shows
         homePage = HomePageFor(deviceId),
         wallpaperRev = wallpaperRev?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        wallpaperVideo,
         // the uploaded custom font (null without one), for the widgets whose appearance font is "custom"
         customFont = Program.PublicFont(customFont),
         soundRevs = soundRev is null ? null : new

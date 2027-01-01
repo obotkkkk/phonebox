@@ -12,6 +12,7 @@ public sealed class WallpaperTests : IDisposable
 
     private static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10, (byte)'J', (byte)'F', (byte)'I', (byte)'F', 0];
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D];
+    private static readonly byte[] Mp4 = [0, 0, 0, 0x18, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m', 0, 0, 0, 0];
 
     [Fact]
     public void APictureIsSavedReadAndGivenARevision()
@@ -32,6 +33,32 @@ public sealed class WallpaperTests : IDisposable
         Assert.Equal("image/png", store.Read()!.Value.ContentType);
         Assert.NotEqual(first, store.Revision());
         Assert.False(File.Exists(Path.Combine(_dir, "wallpaper.jpg"))); // the other format went
+    }
+
+    [Fact]
+    public void AnMp4VideoIsSavedReadAndReported()
+    {
+        var store = new WallpaperStore(_dir);
+        Assert.False(store.IsVideo());
+        Assert.Null(store.Save(Mp4));
+        Assert.True(store.IsVideo());
+        var (bytes, type) = store.Read()!.Value;
+        Assert.Equal(Mp4, bytes);
+        Assert.Equal("video/mp4", type);
+        Assert.True(File.Exists(Path.Combine(_dir, "wallpaper.mp4")));
+        var rev = store.Revision();
+        Assert.NotNull(rev);
+
+        // replacing the video with a picture removes the video file and clears the flag
+        Assert.Null(store.Save(Png));
+        Assert.False(store.IsVideo());
+        Assert.False(File.Exists(Path.Combine(_dir, "wallpaper.mp4")));
+        Assert.NotEqual(rev, store.Revision());
+
+        // a picture-only store (a page's own picture) refuses a video
+        var pictures = new WallpaperStore(Path.Combine(_dir, "page"), "music", "page picture", allowVideo: false);
+        Assert.Contains("Only JPEG, PNG or WEBP", pictures.Save(Mp4));
+        Assert.Null(pictures.Read());
     }
 
     [Fact]
@@ -61,7 +88,7 @@ public sealed class WallpaperTests : IDisposable
     public void OtherFilesAreRefused(byte[] bytes)
     {
         var store = new WallpaperStore(_dir);
-        Assert.Contains("Only JPEG, PNG or WEBP", store.Save(bytes));
+        Assert.Contains("Only JPEG, PNG, WEBP pictures or MP4 videos", store.Save(bytes));
         Assert.Null(store.Read());
     }
 
@@ -84,7 +111,7 @@ public sealed class WallpaperTests : IDisposable
     {
         var store = new WallpaperStore(_dir);
         Assert.Contains("empty", store.Save([]));
-        Assert.Contains("larger than 4 MB", store.Save(null));
+        Assert.Contains("larger than 10 MB", store.Save(null));
     }
 
     [Fact]
@@ -105,9 +132,10 @@ public sealed class WallpaperTests : IDisposable
         Assert.Equal((0, 12.5, 400), (cfg.Display.Wallpaper.CropX, cfg.Display.Wallpaper.CropY, cfg.Display.Wallpaper.CropZoom));
 
         // a revision past 2^53 as text: as a JavaScript number its last digits would be lost
-        var json = JsonSerializer.Serialize(cfg.ToPublic(wallpaperRev: 9019088123725100162), ConfigStore.WriteOpts);
+        var json = JsonSerializer.Serialize(cfg.ToPublic(wallpaperRev: 9019088123725100162, wallpaperVideo: true), ConfigStore.WriteOpts);
         using var doc = JsonDocument.Parse(json);
         Assert.Equal("9019088123725100162", doc.RootElement.GetProperty("wallpaperRev").GetString());
+        Assert.True(doc.RootElement.GetProperty("wallpaperVideo").GetBoolean());
         Assert.Equal(90, doc.RootElement.GetProperty("display").GetProperty("wallpaper").GetProperty("dim").GetInt32());
 
         // the picture is served to the phone; uploading and removing it stay on this computer

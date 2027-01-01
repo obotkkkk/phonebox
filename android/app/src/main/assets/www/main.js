@@ -6263,42 +6263,111 @@ export function tick() {
 }
 
 // ---------------------------------------------------------------- data from the agent
-// The wallpaper (Settings › Display): one picture behind every page, darkened and optionally blurred so the widgets
-// stay readable. Its revision is in the URL, so an unchanged picture comes from the cache and a new one is fetched.
+// The wallpaper (Settings › Display): one picture or MP4 video behind every page, darkened and optionally blurred so
+// the widgets stay readable. Its revision is in the URL, so an unchanged picture comes from the cache and a new one is
+// fetched. Without an uploaded wallpaper the panel plays the bundled bg.mp4 behind the pages.
 let wallpaperRev = null;   // the revision drawn
 let wallpaperWant = null;  // the revision being loaded
 let wallpaperRetry = 0, wallpaperWait = 0;
+let wallpaperKind = null;  // 'image' or 'video' of the revision drawn
+let wallpaperWantKind = null;
+let wallpaperObjectUrl = null; // the video blob on screen, revoked when another wallpaper replaces it
+let defaultBg = null;      // the bundled bg.mp4, shown while no wallpaper is uploaded
+
+function setDefaultBg(show) {
+  if (!show) {
+    if (defaultBg) { try { defaultBg.pause(); } catch (_) {} defaultBg.remove(); defaultBg = null; }
+    return;
+  }
+  if (defaultBg) return;
+  const v = document.createElement('video');
+  v.id = 'default-bg';
+  v.src = 'bg.mp4';
+  v.autoplay = true; v.loop = true; v.muted = true; v.playsInline = true;
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+  document.body.prepend(v);
+  defaultBg = v;
+  v.play?.().catch(() => {});
+}
+
+function clearWallpaperVideo(el) {
+  const v = el?.querySelector('video');
+  if (v) { try { v.pause(); } catch (_) {} v.removeAttribute('src'); v.remove(); }
+  if (wallpaperObjectUrl) { URL.revokeObjectURL(wallpaperObjectUrl); wallpaperObjectUrl = null; }
+}
+
+function wallpaperRetryLater(rev, kind, loader) {
+  if (wallpaperWant !== rev || wallpaperWantKind !== kind) return;
+  wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
+  wallpaperRetry = setTimeout(() => { if (wallpaperWant === rev && wallpaperWantKind === kind) loader(rev); }, wallpaperWait);
+}
 
 // The picture is loaded first and drawn only once it arrived. A load that fails (the phone started before its Wi-Fi
 // reached the computer) is tried again, later each time, instead of leaving the panel black until the picture
 // changes: the config the panel starts from is the same one, so nothing else would ask again (#1266).
 function loadWallpaper(rev) {
-  if (rev !== wallpaperWant) wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
-  wallpaperWant = rev;
+  if (rev !== wallpaperWant || wallpaperWantKind !== 'image') wallpaperWait = 0; // another picture starts from the shortest wait; a retry keeps its own
+  wallpaperWant = rev; wallpaperWantKind = 'image';
   clearTimeout(wallpaperRetry);
   const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
   const img = new Image();
   img.onload = () => {
-    if (wallpaperWant !== rev) return;
-    wallpaperWant = null;
+    if (wallpaperWant !== rev || wallpaperWantKind !== 'image') return;
+    wallpaperWant = null; wallpaperWantKind = null;
     wallpaperWait = 0;
     const el = document.getElementById('wallpaper');
     if (!el) return;
+    clearWallpaperVideo(el);
     el.style.backgroundImage = `url("${url}")`;
-    wallpaperRev = rev;
+    wallpaperRev = rev; wallpaperKind = 'image';
   };
-  img.onerror = () => {
-    if (wallpaperWant !== rev) return;
-    wallpaperWait = Math.min(300_000, wallpaperWait ? wallpaperWait * 2 : 5_000);
-    wallpaperRetry = setTimeout(() => { if (wallpaperWant === rev) loadWallpaper(rev); }, wallpaperWait);
-  };
+  img.onerror = () => wallpaperRetryLater(rev, 'image', loadWallpaper);
   img.src = url;
 }
+
+// An uploaded MP4 wallpaper is fetched as a blob so it plays, loops and seeks in the WebView without a range
+// connection through the phone's paired link, like a bundled file would.
+function loadWallpaperVideo(rev) {
+  if (rev !== wallpaperWant || wallpaperWantKind !== 'video') wallpaperWait = 0;
+  wallpaperWant = rev; wallpaperWantKind = 'video';
+  clearTimeout(wallpaperRetry);
+  const url = `${API}/wallpaper?v=${encodeURIComponent(String(rev))}`;
+  fetch(url, { cache: 'no-store' }).then((res) => {
+    if (!res.ok) throw new Error();
+    return res.blob();
+  }).then((blob) => {
+    if (wallpaperWant !== rev || wallpaperWantKind !== 'video') return;
+    wallpaperWant = null; wallpaperWantKind = null;
+    wallpaperWait = 0;
+    const el = document.getElementById('wallpaper');
+    if (!el) return;
+    clearWallpaperVideo(el);
+    el.style.backgroundImage = '';
+    const v = document.createElement('video');
+    v.className = 'wp-video';
+    v.muted = true; v.defaultMuted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    wallpaperObjectUrl = URL.createObjectURL(blob);
+    v.src = wallpaperObjectUrl;
+    el.appendChild(v);
+    v.play?.().catch(() => {});
+    wallpaperRev = rev; wallpaperKind = 'video';
+  }).catch(() => wallpaperRetryLater(rev, 'video', loadWallpaperVideo));
+}
+
 function applyWallpaper(w = {}) {
   const rev = cfg.wallpaperRev ?? null;
+  const video = cfg.wallpaperVideo === true;
   let el = document.getElementById('wallpaper');
+  setDefaultBg(rev == null);
   document.body.classList.toggle('has-wallpaper', rev != null);
-  if (rev == null) { el?.remove(); wallpaperRev = wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; return; }
+  if (rev == null) {
+    clearWallpaperVideo(el);
+    el?.remove();
+    wallpaperRev = wallpaperWant = wallpaperKind = wallpaperWantKind = null;
+    clearTimeout(wallpaperRetry); wallpaperWait = 0;
+    return;
+  }
   if (!el) {
     el = document.createElement('div');
     el.id = 'wallpaper';
@@ -6313,10 +6382,13 @@ function applyWallpaper(w = {}) {
   const crop = pictureCrop(w);
   el.style.setProperty('--wp-crop', `${crop.x}% ${crop.y}%`);
   el.style.setProperty('--wp-zoom', String(crop.zoom));
-  if (rev === wallpaperRev) {
-    // back to the picture on screen while another was loading: that load is no longer wanted
-    if (wallpaperWant != null) { wallpaperWant = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
-  } else if (rev !== wallpaperWant) loadWallpaper(rev);
+  const kind = video ? 'video' : 'image';
+  if (rev === wallpaperRev && kind === wallpaperKind) {
+    // back to the wallpaper on screen while another was loading: that load is no longer wanted
+    if (wallpaperWant != null) { wallpaperWant = wallpaperWantKind = null; clearTimeout(wallpaperRetry); wallpaperWait = 0; }
+  } else if (rev !== wallpaperWant || kind !== wallpaperWantKind) {
+    (video ? loadWallpaperVideo : loadWallpaper)(rev);
+  }
 }
 
 // The custom font (Appearance › Font): one uploaded font file, for the widgets whose appearance font is Custom

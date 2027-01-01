@@ -2348,6 +2348,7 @@ app.ForPhone("the layout, without secrets (ToPublic)").MapGet("/api/config", (Co
         version = version.ToString(CultureInfo.InvariantCulture),
         config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
+            wallpaperVideo: wallpaper.IsVideo(),
             pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
             plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t))
     });
@@ -3090,7 +3091,7 @@ public partial class Program
         res.Headers.CacheControl = v == WallpaperStore.ContentRevision(found.Value.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
             ? "private, max-age=31536000, immutable" : "no-store";
         res.Headers.XContentTypeOptions = "nosniff";
-        return Results.File(found.Value.Bytes, found.Value.ContentType);
+        return Results.File(found.Value.Bytes, found.Value.ContentType, enableRangeProcessing: true);
     }
 
     /// <summary>

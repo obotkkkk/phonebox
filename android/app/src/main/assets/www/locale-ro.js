@@ -703,7 +703,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.wallpaperUpload": "Alege o imagine…",
       "s.display.wallpaperDim": "Întunecare (%)",
       "s.display.wallpaperBlur": "Estompare (px)",
-      "s.display.wallpaperHint": "O imagine JPEG, PNG sau WEBP (până la 4 MB) afișată în spatele fiecărei pagini. Se salvează imediat; Întunecare și Estompare se salvează împreună cu celelalte setări.",
+      "s.display.wallpaperHint": "O imagine JPEG, PNG sau WEBP/MP4 (până la 10 MB) afișată în spatele fiecărei pagini. Se salvează imediat; Întunecare și Estompare se salvează împreună cu celelalte setări.",
       "s.display.wallpaperSaved": "Imaginea de fundal a fost salvată.",
       "s.display.wallpaperRemoved": "Imaginea de fundal a fost eliminată.",
       "s.opencode.shareSessionTitles": "Afișează pe telefon titlurile sesiunilor OpenCode (OpenCode le generează din conversație)",

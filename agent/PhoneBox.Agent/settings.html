@@ -239,7 +239,7 @@ textarea { width: 100%; resize: vertical; }
 .plug-dlg h4 { margin: 12px 0 4px; font-size: 13px; }
 .modal { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .pic-crop { position: relative; overflow: hidden; background: #000; }
-.pic-crop img { position: absolute; left: 0; top: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.pic-crop img, .pic-crop video { position: absolute; left: 0; top: 0; max-width: none; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 button.pic-crop { padding: 0; height: 54px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; flex: none; }
 button.pic-crop:hover { border-color: var(--accent); }
 #picCrop { margin: 12px auto; border-radius: 10px; cursor: grab; touch-action: none; user-select: none; }
@@ -1468,14 +1468,14 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         </div>
         <div class="field" style="max-width:640px"><label data-i18n="s.display.wallpaper">Wallpaper</label>
           <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
-            <button class="pic-crop" type="button" id="wallpaperCrop" data-i18n-title="s.js.photoBgCrop" title="Choose the crop" hidden><img id="wallpaperPreview" alt=""></button>
-            <input type="file" id="wallpaperFile" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" style="display:none">
-            <button class="btn sm" type="button" id="wallpaperUpload" data-i18n="s.display.wallpaperUpload">Choose a picture…</button>
+            <button class="pic-crop" type="button" id="wallpaperCrop" data-i18n-title="s.js.photoBgCrop" title="Choose the crop" hidden><img id="wallpaperPreview" alt=""><video id="wallpaperPreviewVideo" muted loop playsinline autoplay hidden></video></button>
+            <input type="file" id="wallpaperFile" accept=".jpg,.jpeg,.png,.webp,.mp4,image/jpeg,image/png,image/webp,video/mp4" style="display:none">
+            <button class="btn sm" type="button" id="wallpaperUpload" data-i18n="s.display.wallpaperUpload">Choose a picture or video…</button>
             <button class="btn sm" type="button" id="wallpaperRemove" data-i18n="s.k.remove" style="display:none">Remove</button>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperDim">Darken (%)</label><input type="number" min="0" max="90" data-bind="display.wallpaper.dim" data-type="int"></div>
             <div class="field" style="margin:0;width:110px"><label data-i18n="s.display.wallpaperBlur">Blur (px)</label><input type="number" min="0" max="20" data-bind="display.wallpaper.blur" data-type="int"></div>
           </div>
-          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture (up to 4 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
+          <span class="hint" data-i18n="s.display.wallpaperHint">A JPEG, PNG or WEBP picture or an MP4 video (up to 10 MB) behind every page. It is saved at once; Darken and Blur are saved with the other settings.</span></div>
         <div class="field" style="max-width:420px"><label data-i18n="s.display.orientation">Orientation</label>
           <select data-bind="display.orientation"><option value="landscape" data-i18n="s.display.orientation.landscape">Landscape</option><option value="portrait" data-i18n="s.display.orientation.portrait">Portrait</option><option value="auto" data-i18n="s.display.orientation.auto">Follow the phone</option></select>
           <span class="hint" data-i18n="s.display.orientationHint">You design pages in landscape; in portrait the panel arranges the widgets by itself, top to bottom. Tablets use the same pages, just bigger.</span></div>
@@ -3509,6 +3509,7 @@ function sendPreview() {
   // the settings file has no wallpaper revision (the agent adds it for the phone): the preview gets the picture shown
   // here, so the darkening and blur being edited can be seen on it
   config.wallpaperRev = wallpaperShown;
+  config.wallpaperVideo = wallpaperVideoShown;
   // and the custom font the same way (the agent adds it for the phone)
   config.customFont = customFontShown;
   // and the plugins the agent announces to the phone: the ones that are on, with the widgets they bring (the settings file
@@ -12560,7 +12561,7 @@ $('workBuddyAlwaysClear').onclick = () => forgetWorkBuddyAlways(null);
 // ---------------------------------------------------------------- wallpaper (Settings › Display)
 // Uploaded and removed on its own, like a shortcut icon: the agent bumps the settings version, which tells the phones.
 // Each refresh is numbered: an older one that answers late (the first load racing an upload) must not undo a newer one.
-let wallpaperRefresh = 0, wallpaperShown = null;
+let wallpaperRefresh = 0, wallpaperShown = null, wallpaperVideoShown = false;
 const queuePicture = (job) => (picBusy = picBusy.then(job).catch((err) => toast(err.message, true)));
 // the picture the agent has now, read before it is replaced or removed; when it can't be read nothing is changed
 async function pictureNow(id) {
@@ -12589,26 +12590,44 @@ async function restorePictures() {
   changed();
 }
 async function refreshWallpaper() {
-  const img = $('wallpaperPreview');
+  const img = $('wallpaperPreview'), vid = $('wallpaperPreviewVideo');
   const mine = ++wallpaperRefresh;
+  const clearPreview = () => {
+    if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+    if (vid.dataset.url) { URL.revokeObjectURL(vid.dataset.url); delete vid.dataset.url; }
+    img.removeAttribute('src'); img.hidden = false;
+    vid.pause(); vid.removeAttribute('src'); vid.hidden = true;
+  };
   try {
     const res = await fetch('/api/wallpaper?v=' + Date.now(), { cache: 'no-store' });
     if (mine !== wallpaperRefresh) return;
     if (!res.ok) throw new Error();
     const blob = await res.blob();
     if (mine !== wallpaperRefresh) return;
-    if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
-    img.dataset.url = URL.createObjectURL(blob);
-    img.src = img.dataset.url;
+    const isVideo = blob.type.startsWith('video/');
+    if (img.dataset.url) { URL.revokeObjectURL(img.dataset.url); delete img.dataset.url; }
+    if (vid.dataset.url) { URL.revokeObjectURL(vid.dataset.url); delete vid.dataset.url; }
+    const url = URL.createObjectURL(blob);
+    if (isVideo) {
+      img.hidden = true; img.removeAttribute('src');
+      vid.dataset.url = url; vid.src = url; vid.hidden = false;
+      vid.play?.().catch(() => {});
+    } else {
+      vid.pause(); vid.hidden = true; vid.removeAttribute('src');
+      img.dataset.url = url; img.src = url; img.hidden = false;
+    }
+    wallpaperVideoShown = isVideo;
     $('wallpaperCrop').hidden = false;
     drawWallpaperCrop();
     $('wallpaperRemove').style.display = '';
     wallpaperShown = 'settings-' + mine; // a new address for each picture, which the agent never caches
   } catch (_) {
     if (mine !== wallpaperRefresh) return;
+    clearPreview();
     $('wallpaperCrop').hidden = true;
     $('wallpaperRemove').style.display = 'none';
     wallpaperShown = null;
+    wallpaperVideoShown = false;
   }
   queuePreview();
 }
@@ -12639,7 +12658,21 @@ function drawWallpaperCrop() {
   if (!cfg || $('wallpaperCrop').hidden) return;
   const { width, height } = wallpaperScreen();
   $('wallpaperCrop').style.aspectRatio = `${width} / ${height}`;
-  drawCrop($('wallpaperPreview'), cropOf(cfg.display?.wallpaper), cfg.display?.wallpaper?.blur, { width, height });
+  const el = wallpaperVideoShown ? $('wallpaperPreviewVideo') : $('wallpaperPreview');
+  drawCrop(el, cropOf(cfg.display?.wallpaper), cfg.display?.wallpaper?.blur, { width, height });
+}
+// The crop dialog works on a picture: for a video wallpaper, the current frame is captured to one.
+function wallpaperCropSource() {
+  const vid = $('wallpaperPreviewVideo');
+  if (wallpaperVideoShown && vid.videoWidth) {
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = vid.videoWidth; canvas.height = vid.videoHeight;
+      canvas.getContext('2d').drawImage(vid, 0, 0);
+      return canvas.toDataURL('image/jpeg', 0.92);
+    } catch (_) { return null; }
+  }
+  return $('wallpaperPreview').dataset.url || null;
 }
 
 // ---------------------------------------------------------------- custom font (Appearance › Font)
@@ -13098,7 +13131,10 @@ $('wallpaperFile').onchange = (e) => {
   e.target.value = '';
   if (f) queuePicture(() => sendWallpaper('POST', f, f.type));
 };
-$('wallpaperCrop').onclick = () => openCrop($('wallpaperPreview').src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
+$('wallpaperCrop').onclick = () => {
+  const src = wallpaperCropSource();
+  if (src) openCrop(src, cfg.display.wallpaper, wallpaperScreen(), (c) => setCrop(cfg.display.wallpaper, c), 'wallpaperCrop');
+};
 $('wallpaperRemove').onclick = () => queuePicture(() => sendWallpaper('DELETE'));
 $('toastColorsReset').onclick = () => {
   for (const p of Object.keys(TOAST_THEME_COLOURS)) {
