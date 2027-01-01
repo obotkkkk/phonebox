@@ -3,6 +3,8 @@
 // The panel and the settings page talk through a BroadcastChannel: layout changes and test notifications show up live.
 (() => {
   'use strict';
+  // the panel skips its bundled background video in the static demo (unless a test opts in), so the demo stays light
+  window.__phoneboxDemo = true;
   const ROOT = new URL('.', document.currentScript.src).href;
   const VERSION = document.currentScript.dataset.version || 'demo'; // stamped by tools/pages/build.py from the agent's version
   const realFetch = window.fetch.bind(window);

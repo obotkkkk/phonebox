@@ -4,13 +4,15 @@ const { test, expect } = require('@playwright/test');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 async function show(page, config = {}) {
+  const { demoVideoBg, ...stored } = config;
   await page.goto('/panel/style.css');
-  await page.evaluate((config) => {
+  await page.evaluate(({ config, demoVideoBg }) => {
     localStorage.clear();
+    if (demoVideoBg) localStorage.setItem('pb-demo-video-bg', '1');
     localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [],
       pages: [{ id: 'p', title: 'P', widgets: [{ id: 'note', type: 'note', x: 0, y: 0, w: 6, h: 6, options: { text: 'Wallpaper sample' } }] }],
       ...config, display: { idleReturnSec: 0, ...(config.display || {}) } }));
-  }, config);
+  }, { config: stored, demoVideoBg: demoVideoBg === true });
   await page.goto('/panel/');
   await expect(page.locator('.w-note').first()).toBeVisible();
 }
@@ -39,7 +41,7 @@ test('a wallpaper is drawn behind the pages with its revision, darkening and blu
 
 test('without an uploaded wallpaper the bundled background video plays, and a video wallpaper replaces it', async ({ page }) => {
   const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 0, 0, 0, 0]);
-  await show(page);
+  await show(page, { demoVideoBg: true });
   await expect(page.locator('#default-bg')).toHaveCount(1);
   await expect(page.locator('#default-bg video')).toHaveAttribute('src', 'bg.mp4');
   await page.route('**/agent/api/wallpaper*', (route) => route.fulfill({ body: MP4, contentType: 'video/mp4' }));

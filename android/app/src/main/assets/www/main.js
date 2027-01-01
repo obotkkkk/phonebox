@@ -6275,6 +6275,8 @@ let wallpaperObjectUrl = null; // the video blob on screen, revoked when another
 let defaultBg = null;      // the bundled bg.mp4, shown while no wallpaper is uploaded
 
 function setDefaultBg(show) {
+  // the static web demo (and its browser tests) skip the bundled video unless a test opts in
+  if (show && window.__phoneboxDemo === true && localStorage.getItem('pb-demo-video-bg') !== '1') show = false;
   if (!show) {
     if (defaultBg) { try { defaultBg.querySelector('video')?.pause(); } catch (_) {} defaultBg.remove(); defaultBg = null; }
     return;
